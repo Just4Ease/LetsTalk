@@ -70,23 +70,23 @@ func (b *User) GetAllUsersAssociates() ([]string, error) {
 
 	usersChannel := make(chan []string)
 	users := make([]string, 0)
-	done := make(chan bool)
 	registeredUser := make(map[string]bool)
 
 	go func() {
 		for {
-			select {
-			case e := <-usersChannel:
-				for _, user := range e {
+			data, ok := <-usersChannel
+			if ok {
+				for _, user := range data {
 					if _, exist := registeredUser[user]; !exist && user != b.Email {
 						users = append(users, user)
 						registeredUser[user] = true
 					}
 				}
 
-			case <-done:
-				break
+				continue
 			}
+
+			break
 		}
 	}()
 
@@ -97,13 +97,13 @@ func (b *User) GetAllUsersAssociates() ([]string, error) {
 		})
 
 		if err := result.Decode(&room); err != nil {
-			done <- true
+			close(usersChannel)
 			return nil, err
 		}
 
 		usersChannel <- room.RegisteredUsers
 	}
-	done <- true
+	close(usersChannel)
 
 	return users, nil
 }
